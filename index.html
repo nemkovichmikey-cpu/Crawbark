@@ -592,17 +592,18 @@ function ball(r,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1){
   return m;
 }
 function makeHand(mat){
-  // Lizard palm with four long fingers and small pointed claws.
+  // Broad lizard palm, four elongated digits, and contrasting tapered claws.
   const g=new THREE.Group();
-  g.add(ball(.065,mat,0,0,0,1,.6,1));
-  for (const x of [-.045,-.015,.015,.045]){
-    const finger=ball(.018,mat,x,0,-.075,1,.9,2.5); g.add(finger);
-    const claw=new THREE.Mesh(new THREE.ConeGeometry(.012,.055,6),mat);
-    claw.position.set(x,0,-.135); claw.rotation.x=-Math.PI/2; g.add(claw);
+  g.add(ball(.075,mat,0,0,0,1.15,.7,1.15));
+  const clawMat=toon({color:0xd8e6a0});
+  for (const [x,len] of [[-.06,.14],[-.025,.18],[.025,.18],[.06,.14]]){
+    const finger=ball(.021,mat,x,0,-.09,1,.9,len/.04); g.add(finger);
+    const claw=new THREE.Mesh(new THREE.ConeGeometry(.016,.085,5),clawMat);
+    claw.position.set(x,0,-.09-len*.72); claw.rotation.x=-Math.PI/2; g.add(claw);
   }
-  const thumb=ball(.022,mat,-.065,.005,-.035,1,1,2); thumb.rotation.y=-.6; g.add(thumb);
-  const thumbClaw=new THREE.Mesh(new THREE.ConeGeometry(.012,.045,6),mat);
-  thumbClaw.position.set(-.085,0,-.085); thumbClaw.rotation.x=-Math.PI/2; thumbClaw.rotation.z=.35; g.add(thumbClaw);
+  const thumb=ball(.026,mat,-.085,.005,-.045,1,1,2.5); thumb.rotation.y=-.65; g.add(thumb);
+  const thumbClaw=new THREE.Mesh(new THREE.ConeGeometry(.015,.065,5),clawMat);
+  thumbClaw.position.set(-.11,0,-.11); thumbClaw.rotation.x=-Math.PI/2; thumbClaw.rotation.z=.35; g.add(thumbClaw);
   return g;
 }
 function label(text,color='#fff'){
@@ -1302,7 +1303,7 @@ renderer.setAnimationLoop(()=>{
       // Map tracked human hand reach to the lizard's lower, floor-level body.
       // Compress vertical reach especially, so hands touching the real floor
       // don't pull the lizard body upward into a hovering position.
-      rel[i]=rot([handDelta[0]*arm,handDelta[1]*arm,handDelta[2]*arm],yaw);
+      rel[i]=rot([handDelta[0]*arm*1.45,handDelta[1]*arm*1.45,handDelta[2]*arm*1.45],yaw);
       grip[0]=grip[1]=grip[0]||!!src.gamepad.buttons[4]?.pressed;
       const pulled=!!src.gamepad.buttons[0]?.pressed;
       if (i===1){ if (pulled && !trig) power(); trig=pulled; }
