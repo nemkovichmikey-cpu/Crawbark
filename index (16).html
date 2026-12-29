@@ -136,13 +136,28 @@ window.Core = (() => {
       d('cone',x,.1,z,.12,.2+r()*.2,.12,[0x8be05a,0x4fae3c,0xb5ec6a][i%3]);
       if (i%9===0) d('ball',x+.2,.22,z,.14,.1,.14,[0xff6fb5,0xffe14a,0xffffff][i%27===0?0:i%2+1]);
     }
-    for (let i=0;i<75;i++){
+    for (let i=0;i<118;i++){
       const x=(r()-.5)*40, z=(r()-.5)*40, h=2.5+r()*3;
       if ((Math.abs(x)<6.5 && z>3) || Math.hypot(x,z+14)<2) continue;
       b.push(Object.assign(box(x,h/2,z,.55,h,.55,0),{hide:true})); d('log',x,h/2,z,.65,h,.65,0x9c6a42);
       const leaf=[0x2fae4e,0x57c84d,0x1f8f5f][i%3];
       d('ball',x,h+.3,z,2.6,1.6,2.6,leaf); d('ball',x+.7,h-.1,z+.3,1.5,1,1.5,leaf);
       if (i%3===0) d('cyl',x+.9,h-1,z,.05,1.9,.05,0x3c7a2a);
+      // extra overlapping canopy clumps for a denser jungle ceiling
+      d('ball',x-1.1,h+.15,z+.7,2.2,1.5,2.2,[0x176b3a,0x238442,0x36994b][i%3]);
+      // broad horizontal branch platform; hand-grip can latch onto its sides/underside
+      if(i%2===0 && h>3.2){
+        const bx=x+(r()-.5)*2.2, bz=z+(r()-.5)*2.2, by=h-1.05;
+        b.push(Object.assign(box(bx,by,bz,2.8,.32,.42,0x6e4121),{tex:'bark'}));
+      }
+    }
+    // extra canopy layers and hanging vine-like branch rails between trees
+    for(let i=0;i<22;i++){
+      const x=(r()-.5)*34,z=(r()-.5)*34-3;
+      if(Math.abs(x)<6 && z>3) continue;
+      const y=3.2+r()*2.2;
+      b.push(Object.assign(box(x,y,z,3.8,.24,.35,0x57351f),{tex:'bark'}));
+      d('ball',x,y+.65,z,2.1,.9,2.1,[0x176b3a,0x238442,0x36994b][i%3]);
     }
     for (let i=0;i<30;i++){
       const x=(r()-.5)*38, z=(r()-.5)*38, s=.3+r()*.5;
@@ -448,8 +463,17 @@ const TEX={
     for(let i=0;i<420;i++){const px=Math.random()*256,py=Math.random()*256;x.strokeStyle=['#a1c96a','#183a20','#6e9e42'][i%3];x.lineWidth=1+Math.random()*2;x.beginPath();x.moveTo(px,py);x.lineTo(px+3+Math.random()*8,py-2+Math.random()*5);x.stroke();}
     blobs(x,['rgba(20,35,12,.25)','rgba(180,210,95,.18)'],180,12,8);
   }),
-  rock:paint('#d8d4e0',x=>blobs(x,['#ffffff','#b8b0c8','#e8e4f0','#a098b4'],130,14,9)),
-  concrete:paint('#d0d0d0',x=>blobs(x,['#e0e0e0','#bdbdbd','#d8d8d8','#c6c6c6'],1400,1.5,1.5)),
+  rock:paint('#51483d',x=>{
+    blobs(x,['#74695a','#39332c','#92816b','#4a4136'],260,15,11);
+    for(let i=0;i<110;i++){x.strokeStyle=['#2c2822','#a0927d'][i%2];x.lineWidth=1+Math.random()*2;x.beginPath();x.moveTo(Math.random()*256,Math.random()*256);x.lineTo(Math.random()*256,Math.random()*256);x.stroke();}
+    blobs(x,['#a99a83'],35,5,4);
+  }),
+  concrete:paint('#77766e',x=>{
+    blobs(x,['#929187','#626158','#aaa99d','#55544c'],1800,1.5,1.5);
+    x.strokeStyle='rgba(45,44,38,.4)';x.lineWidth=1;
+    for(let i=0;i<24;i++){x.beginPath();x.moveTo(Math.random()*256,0);x.lineTo(Math.random()*256,256);x.stroke();}
+    blobs(x,['rgba(35,34,29,.3)','rgba(190,185,165,.2)'],180,8,3);
+  }),
   bark:paint('#684326',x=>{
     blobs(x,['#8b5b32','#4b2c19','#a06a3b','#57351f'],180,3,22);
     x.strokeStyle='#2f1c12';x.lineWidth=2;
