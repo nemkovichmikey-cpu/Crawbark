@@ -362,6 +362,21 @@ window.Core = (() => {
         const into=dot(L.vel,n); if (into<0) L.vel=sub(L.vel,mul(n,into));
       }
     }
+    // Explicitly settle the lizard onto box top surfaces. Sphere collision
+    // can miss a floor when the body is exactly tangent, leaving the player
+    // visibly hovering and preventing floor-hand locomotion.
+    if (L.vel[1]<=0){
+      const bodyBottom=L.head[1]-DROP-BODY_R;
+      for (const b of boxes){
+        const top=b.y+b.h/2;
+        const overX=Math.abs(L.head[0]-b.x)<=b.w/2+BODY_R;
+        const overZ=Math.abs(L.head[2]-b.z)<=b.d/2+BODY_R;
+        if (overX && overZ && bodyBottom<=top+.10 && bodyBottom>=top-.18){
+          L.head[1]=top+BODY_R+DROP;
+          L.vel[1]=0; L.grounded=true;
+        }
+      }
+    }
     if (L.grounded){ const f=Math.exp(-5*dt); L.vel[0]*=f; L.vel[2]*=f; }
     if (L.head[1]<-5){ L.head=[0,1,3]; L.vel=[0,0,0]; }
   }
