@@ -351,9 +351,12 @@ window.Core = (() => {
     const steps=Math.max(1,Math.min(30,Math.ceil(len(move)/.12)));
     L.grounded=false;
     for (let s=0;s<steps;s++){
-      const body=add(add(L.head,mul(move,1/steps)),[0,-DROP,0]);
+      // A tiny downward contact bias prevents the lizard from hovering
+      // just above floor tops due to exact-tangent collision checks.
+      const CONTACT=.015;
+      const body=add(add(L.head,mul(move,1/steps)),[0,-DROP-CONTACT,0]);
       const hit=collide(body,BODY_R,boxes);
-      L.head=add(hit.p,[0,DROP,0]);
+      L.head=add(hit.p,[0,DROP+CONTACT,0]);
       for (const n of hit.normals){
         if (n[1]>.5) L.grounded=true;
         const into=dot(L.vel,n); if (into<0) L.vel=sub(L.vel,mul(n,into));
