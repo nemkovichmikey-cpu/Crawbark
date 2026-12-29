@@ -503,13 +503,27 @@ function paint(base,marks){
 }
 const blobs=(x,colors,n,w,h)=>{ for (let i=0;i<n;i++){ x.fillStyle=colors[i%colors.length]; x.beginPath(); x.ellipse(Math.random()*256,Math.random()*256,w*(.5+Math.random()),h*(.5+Math.random()),0,0,7); x.fill(); } };
 const TEX={
-  grass:paint('#d6ecc8',x=>blobs(x,['#ffffff','#b4d8a0','#e8f8d8','#9cc888'],420,4,7)),
+  grass:paint('#315b26',x=>{
+    blobs(x,['#477c32','#5d963d','#244a20','#79a84a','#183b1c'],900,5,9);
+    // scattered tiny leaf marks, mottled moss and darker jungle patches
+    for(let i=0;i<420;i++){
+      const px=Math.random()*256, py=Math.random()*256;
+      x.strokeStyle=['#a1c96a','#183a20','#6e9e42'][i%3]; x.lineWidth=1+Math.random()*2;
+      x.beginPath(); x.moveTo(px,py); x.lineTo(px+3+Math.random()*8,py-2+Math.random()*5); x.stroke();
+    }
+    blobs(x,['rgba(20,35,12,.25)','rgba(180,210,95,.18)'],180,12,8);
+  }),
   rock:paint('#d8d4e0',x=>blobs(x,['#ffffff','#b8b0c8','#e8e4f0','#a098b4'],130,14,9)),
   concrete:paint('#d0d0d0',x=>blobs(x,['#e0e0e0','#bdbdbd','#d8d8d8','#c6c6c6'],1400,1.5,1.5)),
   paper:paint('#f4ecb0',x=>{ for (let i=0;i<256;i+=32){ x.fillStyle='#d9c96e'; x.fillRect(i,0,10,256); x.fillStyle='#c4b055'; x.fillRect(i+18,0,2,256); } blobs(x,['rgba(120,90,20,.10)'],40,12,18); x.fillStyle='rgba(90,70,20,.25)'; x.fillRect(0,232,256,24); }),
   carpet:paint('#cdbb78',x=>blobs(x,['#e0d090','#a8945a','#bca868','#8c7a44'],2200,1.5,1.5)),
   ceil:paint('#efe8c8',x=>{ blobs(x,['#d8d0ac','#fffbe0'],600,1.5,1.5); x.fillStyle='#8f8660'; for (let i=0;i<256;i+=128){ x.fillRect(i,0,3,256); x.fillRect(0,i,256,3); } }),
-  bark:paint('#e8d8c8',x=>blobs(x,['#ffffff','#a89078','#c8b098','#8c745e'],150,4,26)),
+  bark:paint('#684326',x=>{
+    blobs(x,['#8b5b32','#4b2c19','#a06a3b','#57351f'],180,3,22);
+    x.strokeStyle='#2f1c12'; x.lineWidth=2;
+    for(let i=0;i<70;i++){ const px=Math.random()*256; x.beginPath(); x.moveTo(px,0); x.bezierCurveTo(px-8,70,px+7,170,px-2,256); x.stroke(); }
+    blobs(x,['#c18a50'],50,2,8);
+  }),
 };
 const outlineMat=new THREE.MeshBasicMaterial({color:0x160a14,side:THREE.BackSide});
 function textured(b){
@@ -568,6 +582,26 @@ function buildMap(i){
   }
   fireflies=null;
   if (i===0){
+    // Ancient crater rim around the corner entrance to the hidden Backrooms.
+    const crater=new THREE.Group(); crater.position.set(27.5,.04,-27.5);
+    const rimMat=toon({color:0x4c3b2b,map:TEX.rock});
+    for (const [rad,tube,col] of [[2.25,.34,0x493b2e],[1.95,.2,0x6b5942],[2.55,.12,0x30291f]]){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(rad,tube,10,48),toon({color:col,map:TEX.rock}));
+      ring.rotation.x=Math.PI/2; ring.position.y=.02; crater.add(ring);
+    }
+    // Broken stones and glowing fungal flecks make the drop easy to spot.
+    const cr=seeded(818);
+    for(let k=0;k<26;k++){
+      const a=cr()*Math.PI*2, rad=2.15+cr()*.55, size=.18+cr()*.38;
+      const stone=new THREE.Mesh(shapes.ball,toon({color:[0x514337,0x74614a,0x342d28][k%3],map:TEX.rock}));
+      stone.position.set(Math.cos(a)*rad,.05+size*.25,Math.sin(a)*rad);
+      stone.scale.set(size*1.4,size*.55,size); crater.add(stone);
+    }
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6, glow=new THREE.Mesh(shapes.ball,new THREE.MeshBasicMaterial({color:0x8cff67,fog:false}));
+      glow.position.set(Math.cos(a)*1.7,.12,Math.sin(a)*1.7); glow.scale.setScalar(.07); crater.add(glow);
+    }
+    mapGroup.add(crater);
     scene.fog.color.set(0x3b6f8f);
     mapGroup.add(sky(0x1b1450,0x3b6f8f), dots(350,.35,0xffffff,90,15,45,false));
     fireflies=dots(220,.07,0xfff27a,60,.3,3.5,true); mapGroup.add(fireflies);
