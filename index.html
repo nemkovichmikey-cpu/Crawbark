@@ -299,7 +299,7 @@ window.Core = (() => {
     return {p, normals};
   }
 
-  const HAND_R=.08, BODY_R=.3, DROP=.15;
+  const HAND_R=.08, BODY_R=.3, DROP=.25;
   function newLizard(x=0,z=3){ return {head:[x,.55,z], vel:[0,0,0], hands:[{prev:null,anchor:null,n:null},{prev:null,anchor:null,n:null}], hist:[], grounded:false, slaps:0}; }
 
   /* rel: hand positions relative to the head, in world orientation. */
@@ -1293,7 +1293,7 @@ renderer.setAnimationLoop(()=>{
       // Map tracked human hand reach to the lizard's lower, floor-level body.
       // Compress vertical reach especially, so hands touching the real floor
       // don't pull the lizard body upward into a hovering position.
-      rel[i]=rot([handDelta[0]*1.4*arm, handDelta[1]*.3*arm, handDelta[2]*1.4*arm],yaw);
+      rel[i]=rot([handDelta[0]*1.4*arm, handDelta[1]*1.4, handDelta[2]*1.4*arm],yaw);
       grip[0]=grip[1]=grip[0]||!!src.gamepad.buttons[4]?.pressed;
       const pulled=!!src.gamepad.buttons[0]?.pressed;
       if (i===1){ if (pulled && !trig) power(); trig=pulled; }
