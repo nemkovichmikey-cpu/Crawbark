@@ -71,7 +71,7 @@
   </div>
 </div>
 <script>
-(()=>{let scheduled=false;const startedAt=performance.now();window.finishCrawlSplash=()=>{if(scheduled)return;scheduled=true;const delay=Math.max(0,3200-(performance.now()-startedAt));setTimeout(()=>{const el=document.getElementById('splash');if(!el)return;el.classList.add('done');setTimeout(()=>el.remove(),700);},delay);};setTimeout(()=>window.finishCrawlSplash(),9000);})();
+(()=>{let scheduled=false;window.finishCrawlSplash=()=>{if(scheduled)return;scheduled=true;/* Start the visible hold only when the game actually reaches its first frame. */setTimeout(()=>{const el=document.getElementById('splash');if(!el)return;el.classList.add('done');setTimeout(()=>el.remove(),700);},5000);};})();
 </script>
 <div id="menu"><div class="card">
   <h1>CRAWL DARK</h1>
