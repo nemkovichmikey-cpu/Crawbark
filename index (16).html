@@ -1082,7 +1082,13 @@ const staffModHeader=panel(3.4,.38,816,96);
 staffModHeader.mesh.position.set(0,2.22,19.72); staffModHeader.mesh.rotation.y=Math.PI; camp.add(staffModHeader.mesh);
 const staffModKeys=[];
 function canUseStaffMods(){
-  return !!myId && (save.owner || Object.values(players).some(p=>p.own && p.grants?.includes(myId)));
+  if(!myId) return false;
+  if(save.owner) return true;
+  for(const id in players){
+    const p=players[id];
+    if(p.own && p.grants?.includes(myId)) return true;
+  }
+  return false;
 }
 function refreshStaffModMenu(){
   const defs=[['LONG ARMS','longArms'],['SPEED BOOST','speedBoost'],['SUPER JUMP','superJump'],['STICKY HANDS','stickyHands']];
@@ -1229,6 +1235,7 @@ function startMusic(){
 const save={bugs:0,owned:[],hat:0,skin:0,xp:0,pick:0,owner:false};
 let grants=[], staffOpen=false, castN=0, localCool=0, seenPop={}, seenUsed={};
 const staffMods={longArms:false,speedBoost:false,superJump:false,stickyHands:false};
+let staffMenuWasAllowed=false;
 try{ Object.assign(save,JSON.parse(localStorage.getItem('crawldark-save')||'{}')); }catch{}
 const keep=()=>{ try{ localStorage.setItem('crawldark-save',JSON.stringify(save)); }catch{} };
 let shopI=0, shopMsg='Catch glowing bugs to earn', wantMonster=false;
@@ -1417,6 +1424,7 @@ renderer.setAnimationLoop(()=>{
   if(!staffOpen){
     staffMods.longArms=false; staffMods.speedBoost=false; staffMods.superJump=false; staffMods.stickyHands=false;
   }
+  if(staffOpen!==staffMenuWasAllowed){ refreshStaffModMenu(); staffMenuWasAllowed=staffOpen; }
   const role=mine?.r||'s';
 
   if (myId){
@@ -1606,9 +1614,10 @@ renderer.setAnimationLoop(()=>{
     for (const b of q.bits){ b.v[1]-=6*dt; b.m.position.x+=b.v[0]*dt; b.m.position.y+=b.v[1]*dt; b.m.position.z+=b.v[2]*dt; b.m.rotation.x+=dt*5; }
     if (q.t<=0){ scene.remove(q.g); pops.splice(i,1); }
   }
-  staffModHeader.mesh.visible=staffOpen;
-  staffModKeys.forEach(k=>{k.mesh.visible=staffOpen;});
-  if(staffOpen) refreshStaffModMenu();
+  const insideStaffRoom=me.head[2]>15.7 && me.head[2]<20.8 && Math.abs(me.head[0])<4;
+  const showStaffMods=staffOpen && insideStaffRoom && G.phase==='lobby';
+  staffModHeader.mesh.visible=showStaffMods;
+  staffModKeys.forEach(k=>{k.mesh.visible=showStaffMods;});
   if (!staffOpen && G.phase==='lobby' && me.head[2]>16.1 && me.head[2]<20 && Math.abs(me.head[0])<2.6) goCamp();
   door.visible=active===0 && !(staffOpen && G.phase==='lobby');
   doorSign.draw([staffOpen?'STAFF ROOM: OPEN':'STAFF ONLY'],'#7a1560');
