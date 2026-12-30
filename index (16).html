@@ -66,12 +66,12 @@
       <path d="M457 228c17-30 38-43 61-40m-61 40c-3-27 4-48 24-62" fill="none" stroke="#397c3c" stroke-width="8" stroke-linecap="round"/>
     </svg>
     <h1 class="splash-title">CRAWL DARK</h1>
-    <p class="splash-sub">THE JUNGLE IS WAKING UP</p>
+    <p class="splash-sub">LOADING THE JUNGLE...</p>
     <div class="splash-track"><span></span></div>
   </div>
 </div>
 <script>
-(()=>{let scheduled=false;const startedAt=performance.now();window.finishCrawlSplash=()=>{if(scheduled)return;scheduled=true;const delay=Math.max(0,1400-(performance.now()-startedAt));setTimeout(()=>{const el=document.getElementById('splash');if(!el)return;el.classList.add('done');setTimeout(()=>el.remove(),700);},delay);};setTimeout(()=>window.finishCrawlSplash(),5000);})();
+(()=>{let scheduled=false;const startedAt=performance.now();window.finishCrawlSplash=()=>{if(scheduled)return;scheduled=true;const delay=Math.max(0,3200-(performance.now()-startedAt));setTimeout(()=>{const el=document.getElementById('splash');if(!el)return;el.classList.add('done');setTimeout(()=>el.remove(),700);},delay);};setTimeout(()=>window.finishCrawlSplash(),9000);})();
 </script>
 <div id="menu"><div class="card">
   <h1>CRAWL DARK</h1>
