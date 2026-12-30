@@ -1139,6 +1139,7 @@ function canUseStaffMods(){
   }
   return false;
 }
+const staffMods={longArms:false,speedBoost:false,superJump:false,stickyHands:false};
 function refreshStaffModMenu(){
   const defs=[['LONG ARMS','longArms'],['SPEED BOOST','speedBoost'],['SUPER JUMP','superJump'],['STICKY HANDS','stickyHands']];
   staffModHeader.draw(['STAFF MOD MENU','OWNER / STAFF ONLY'],'#173523');
@@ -1284,7 +1285,6 @@ function startMusic(){
 /* ---------- saved bugs and cosmetics (kept in this browser) ---------- */
 const save={bugs:0,owned:[],hat:0,skin:0,xp:0,pick:0,owner:false};
 let grants=[], staffOpen=false, castN=0, localCool=0, seenPop={}, seenUsed={};
-const staffMods={longArms:false,speedBoost:false,superJump:false,stickyHands:false};
 let staffMenuWasAllowed=false;
 try{ Object.assign(save,JSON.parse(localStorage.getItem('crawldark-save')||'{}')); }catch{}
 const keep=()=>{ try{ localStorage.setItem('crawldark-save',JSON.stringify(save)); }catch{} };
