@@ -450,6 +450,9 @@ const C = window.Core, $ = id => document.getElementById(id);
 /* ---------- renderer ---------- */
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.06;
 renderer.setSize(innerWidth,innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setFramebufferScaleFactor(.85); renderer.xr.setFoveation(1);
@@ -459,7 +462,10 @@ const camera = new THREE.PerspectiveCamera(80, innerWidth/innerHeight, .03, 100)
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
 
-const hemi = new THREE.HemisphereLight(0x9aa6c8,0x4a3434,3); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0x9aa6c8,0x4a3434,3.4); scene.add(hemi);
+const softKey = new THREE.DirectionalLight(0xffe5c2,1.05);
+softKey.position.set(-10,18,8); scene.add(softKey);
+const fillLight = new THREE.AmbientLight(0x8293a6,.22); scene.add(fillLight);
 const headlamp = new THREE.PointLight(0xffe2b8,14,10,1.3); camera.add(headlamp);
 
 /* ---------- map ---------- */
@@ -468,11 +474,32 @@ const unit = new THREE.BoxGeometry(1,1,1);
 const ramp=new THREE.DataTexture(new Uint8Array([90,90,90,255,175,175,175,255,255,255,255,255]),3,1,THREE.RGBAFormat);
 ramp.needsUpdate=true;
 const toon=(o={})=>new THREE.MeshToonMaterial({gradientMap:ramp,...o});
+const texturedMaterial=(map,color=0xffffff,extra={})=>new THREE.MeshStandardMaterial({
+  color,map,bumpMap:map?.userData?.bumpMap||null,bumpScale:.028,
+  roughness:.92,metalness:0,...extra
+});
 /* textures are painted here, so there are no image files to download */
 function paint(base,marks){
   const c=document.createElement('canvas'); c.width=c.height=256;
   const x=c.getContext('2d'); x.fillStyle=base; x.fillRect(0,0,256,256); marks(x);
-  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  // Derive a subtle height map from the painted surface so bark, stone and dirt catch light.
+  const pixels=x.getImageData(0,0,256,256), bumpCanvas=document.createElement('canvas');
+  bumpCanvas.width=bumpCanvas.height=256;
+  const bx=bumpCanvas.getContext('2d'), image=bx.createImageData(256,256);
+  for(let i=0;i<pixels.data.length;i+=4){
+    const lum=Math.round(pixels.data[i]*.22+pixels.data[i+1]*.68+pixels.data[i+2]*.10);
+    const h=Math.max(0,Math.min(255,128+(lum-128)*.62));
+    image.data[i]=image.data[i+1]=image.data[i+2]=h; image.data[i+3]=255;
+  }
+  bx.putImageData(image,0,0);
+  const bump=new THREE.CanvasTexture(bumpCanvas);
+  bump.wrapS=bump.wrapT=THREE.RepeatWrapping;
+  bump.anisotropy=t.anisotropy;
+  t.userData.bumpMap=bump;
+  return t;
 }
 const blobs=(x,colors,n,w,h)=>{ for (let i=0;i<n;i++){ x.fillStyle=colors[i%colors.length]; x.beginPath(); x.ellipse(Math.random()*256,Math.random()*256,w*(.5+Math.random()),h*(.5+Math.random()),0,0,7); x.fill(); } };
 const TEX={
@@ -555,9 +582,14 @@ const TEX={
 };
 const outlineMat=new THREE.MeshBasicMaterial({color:0x160a14,side:THREE.BackSide});
 function textured(b){
-  const t=TEX[b.tex].clone(); t.needsUpdate=true;
-  t.repeat.set(Math.max(1,Math.max(b.w,b.d)/4), Math.max(1,(b.h>1.5?b.h:Math.min(b.w,b.d))/4));
-  const m=new THREE.Mesh(unit,toon({color:b.c,map:t})); m.position.set(b.x,b.y,b.z); m.scale.set(b.w,b.h,b.d); return m;
+  const source=TEX[b.tex], t=source.clone(), bump=source.userData.bumpMap.clone();
+  t.needsUpdate=true;
+  const rx=Math.max(1,Math.max(b.w,b.d)/4), ry=Math.max(1,(b.h>1.5?b.h:Math.min(b.w,b.d))/4);
+  t.repeat.set(rx,ry); bump.repeat.set(rx,ry);
+  const bevel=Math.max(.006,Math.min(.11,Math.min(b.w,b.h,b.d)*.14));
+  const geo=new RoundedBoxGeometry(b.w,b.h,b.d,3,bevel);
+  const m=new THREE.Mesh(geo,texturedMaterial(t,b.c,{bumpMap:bump}));
+  m.position.set(b.x,b.y,b.z); return m;
 }
 function sky(top,bottom){
   const geo=new THREE.SphereGeometry(70,20,12), p=geo.attributes.position, col=[];
@@ -572,7 +604,12 @@ function dots(n,size,color,spread,low,high,fog){
   return new THREE.Points(g,new THREE.PointsMaterial({color,size,fog}));
 }
 let fireflies=null;
-const shapes={ball:new THREE.IcosahedronGeometry(.5,1), cone:new THREE.ConeGeometry(.5,1,7), cyl:new THREE.CylinderGeometry(.5,.5,1,6), log:new THREE.CylinderGeometry(.5,.5,1,16)};
+const shapes={
+  ball:new THREE.SphereGeometry(.5,22,16),
+  cone:new THREE.ConeGeometry(.5,1,14),
+  cyl:new THREE.CylinderGeometry(.5,.5,1,14),
+  log:new THREE.CylinderGeometry(.5,.5,1,24)
+};
 function instanced(geo,list,mat=toon(),grow=0){
   const inst=new THREE.InstancedMesh(geo,mat,list.length), o=new THREE.Object3D();
   list.forEach((b,k)=>{
@@ -591,7 +628,16 @@ function buildMap(i){
   mapGroup = new THREE.Group(); lamps=[]; movingBranches=[];
   scene.background = new THREE.Color(M.fog);
   scene.fog = new THREE.Fog(M.fog,4,M.far);
-  mapGroup.add(instanced(unit,M.boxes.filter(b=>!b.hide&&!b.tex&&!b.glow)));
+  const plain=M.boxes.filter(b=>!b.hide&&!b.tex&&!b.glow);
+  const rounded=plain.filter(b=>Math.max(b.w,b.h,b.d)<=4.5 && Math.min(b.w,b.h,b.d)>=.12);
+  mapGroup.add(instanced(unit,plain.filter(b=>!rounded.includes(b))));
+  // Small props, rocks and furniture receive real bevel geometry instead of sharp cube corners.
+  for(const b of rounded){
+    const bevel=Math.max(.008,Math.min(.12,Math.min(b.w,b.h,b.d)*.16));
+    const geo=new RoundedBoxGeometry(b.w,b.h,b.d,3,bevel);
+    const m=new THREE.Mesh(geo,toon({color:b.c}));
+    m.position.set(b.x,b.y,b.z); mapGroup.add(m);
+  }
   for (const b of M.boxes) if (b.glow){ const m=new THREE.Mesh(unit,new THREE.MeshBasicMaterial({color:b.c,fog:false})); m.position.set(b.x,b.y,b.z); m.scale.set(b.w,b.h,b.d); mapGroup.add(m); }
   for (const b of M.boxes) if (b.tex){
     const m=textured(b); mapGroup.add(m);
@@ -600,7 +646,7 @@ function buildMap(i){
   for (const s in shapes){
     const list=(M.deco||[]).filter(d=>d.s===s); if (!list.length) continue;
     mapGroup.add(instanced(shapes[s],list, s==='log'?toon({map:TEX.bark}):toon()));
-    if (s==='log') mapGroup.add(instanced(shapes[s],list,outlineMat,.06));
+    // Keep bark silhouettes clean; the rounded, high-resolution cylinders do not need a chunky black rim.
   }
   fireflies=null;
   if (i===0){
@@ -637,8 +683,8 @@ function buildMap(i){
 
 /* ---------- lizard avatars ---------- */
 function ball(r,mat,x=0,y=0,z=0,sx=1,sy=1,sz=1){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz);
-  if (r>.1 && !mat.transparent){ const o=new THREE.Mesh(m.geometry,outlineMat); o.scale.setScalar(1.09); m.add(o); }
+  const m=new THREE.Mesh(new THREE.SphereGeometry(r,24,18),mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz);
+  if (r>.1 && !mat.transparent){ const o=new THREE.Mesh(m.geometry,outlineMat); o.scale.setScalar(1.035); m.add(o); }
   return m;
 }
 function makeHand(mat){
@@ -673,9 +719,11 @@ function googly(g,x,y,z,r){
 function makeBeast(color){
   const g=new THREE.Group(), B=shapes.ball;
   const blob=(parent,c,x,y,z,sx,sy,sz,rim=true)=>{
-    const material=toon({color:c,...(c===color?{map:TEX.monsterHide}:{})});
+    const material=c===color
+      ? texturedMaterial(TEX.monsterHide,c,{bumpMap:TEX.monsterHide.userData.bumpMap,bumpScale:.035,roughness:.86})
+      : toon({color:c});
     const m=new THREE.Mesh(B,material); m.position.set(x,y,z); m.scale.set(sx,sy,sz); parent.add(m);
-    if (rim){ const o=new THREE.Mesh(B,outlineMat); o.scale.setScalar(1.08); m.add(o); }
+    if (rim){ const o=new THREE.Mesh(B,outlineMat); o.scale.setScalar(1.035); m.add(o); }
     return m;
   };
   const skin=0x2b2230, glow=new THREE.MeshBasicMaterial({color:0xfff23a,fog:false});
@@ -722,7 +770,10 @@ function makeKind(kind){
 }
 function makeAvatar(name, monster, ghost, hat=0, skin=0, beast=false, kind=0, owner=false){
   const color = monster ? 0x4a1030 : ghost ? 0x99bbff : (C.SKINS[skin]||C.SKINS[0])[2];
-  const mat = toon({color, map:TEX.lizardScale, transparent:ghost, opacity:ghost?.25:1, emissive:monster?0x330008:0x000000});
+  const mat = texturedMaterial(TEX.lizardScale,color,{
+    bumpMap:TEX.lizardScale.userData.bumpMap,bumpScale:.022,roughness:.9,
+    transparent:ghost,opacity:ghost?.25:1,emissive:monster?0x220006:0x000000
+  });
   const root=new THREE.Group(), body=new THREE.Group(); let hands=[], arms=[];
   if (beast) body.add(root.userData.beast= kind ? makeKind(kind) : makeBeast([0x5a4a66,0x8a3b2a,0x2f5d57][name.charCodeAt(name.length-1)%3]));
   else {
@@ -758,7 +809,9 @@ function poseArm(arm, from, to){
 const shoulder=(p,yaw,s)=>[p[0]+Math.cos(yaw)*.16*s, p[1]-.18, p[2]-Math.sin(yaw)*.16*s];
 
 /* ---------- my own hands ---------- */
-const myMat=toon({color:0x46b04a, map:TEX.lizardScale, emissive:0x0a1a0a});
+const myMat=texturedMaterial(TEX.lizardScale,0x46b04a,{
+  bumpMap:TEX.lizardScale.userData.bumpMap,bumpScale:.022,roughness:.9,emissive:0x0a1a0a
+});
 const myHands=[makeHand(myMat),makeHand(myMat)], myArms=[];
 for (let i=0;i<2;i++){ const a=new THREE.Mesh(new THREE.CylinderGeometry(.035,.028,1,6),myMat); myArms.push(a); scene.add(a,myHands[i]); }
 
