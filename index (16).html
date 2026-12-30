@@ -1262,18 +1262,24 @@ function myLook(){
 const showError=t=>$('err').textContent=t;
 addEventListener('error',e=>showError('Game error: '+e.message));
 addEventListener('unhandledrejection',e=>showError('Game error: '+(e.reason?.message||e.reason)));
-let session=null;
+let session=null, xrReferenceSpace=null;
 $('vr').onclick=async()=>{
   if (session) return session.end();
   showError('');
   try{
     if (!navigator.xr) throw new Error(window.isSecureContext?'This browser has no WebXR. Open the link in the Meta Quest Browser app.':'The link must start with https://');
     const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
-    let space='local-floor';
-    try{ await s.requestReferenceSpace(space); }catch{ space='local'; }
+    let space='local-floor', refSpace;
+    try{ refSpace=await s.requestReferenceSpace(space); }
+    catch{ space='local'; refSpace=await s.requestReferenceSpace(space); }
     renderer.xr.setReferenceSpaceType(space);
-    s.addEventListener('end',()=>{ session=null; $('vr').textContent='ENTER VR'; });
     await renderer.xr.setSession(s);
+    // Use the exact reference space for both pose reads and Three.js controllers.
+    renderer.xr.setReferenceSpace(refSpace);
+    xrReferenceSpace=refSpace;
+    s.addEventListener('end',()=>{
+      session=null; xrReferenceSpace=null; $('vr').textContent='ENTER VR';
+    });
     session=s; $('vr').textContent='EXIT VR';
   }catch(e){ showError('VR did not start: '+e.name+' - '+e.message); }
 };
@@ -1403,10 +1409,21 @@ const rot=(v,a)=>[v[0]*Math.cos(a)+v[2]*Math.sin(a), v[1], -v[0]*Math.sin(a)+v[2
 const avatars={}; let seenRound='', myRole='s', sendT=0, heartT=0, scareT=0, prevPos={};
 const clock=new THREE.Clock(); buildMap(0); showShop();
 
-renderer.setAnimationLoop(()=>{
+renderer.setAnimationLoop((timestamp,xrFrame)=>{
   const dt=Math.min(clock.getDelta(),1/30)||1/72, time=clock.elapsedTime;
   cooldown-=dt; scareT-=dt;
   const vr=renderer.xr.isPresenting;
+  // In WebXR the tracked viewer pose lives in XRFrame, not camera.position.
+  let xrHeadLocal=[0,0,0];
+  if(vr && xrFrame && xrReferenceSpace){
+    try{
+      const pose=xrFrame.getViewerPose(xrReferenceSpace);
+      if(pose){
+        const p=pose.transform.position;
+        xrHeadLocal=[p.x,p.y,p.z];
+      }
+    }catch(e){ /* Keep last known player origin if a frame has no pose. */ }
+  }
   const active=G.phase==='lobby'?0:G.map;
   buildMap(active);
   for (const branch of movingBranches){
@@ -1451,7 +1468,7 @@ renderer.setAnimationLoop(()=>{
   /* my movement */
   let rel=[null,null], grip=[false,false];
   if (vr){
-    const local=camera.position.toArray();
+    const local=xrHeadLocal;
     for (const g of grips){
       const src=g.userData.source; if (!src?.gamepad) continue;
       const i=src.handedness==='right'?1:0;
@@ -1493,8 +1510,11 @@ renderer.setAnimationLoop(()=>{
     C.moveBody(me,C.mul(me.vel,dt),dt,boxes);
   }
   if (vr){
-    const o=rot(camera.position.toArray(),yaw);
-    rig.position.set(me.head[0]-o[0], me.head[1]-o[1], me.head[2]-o[2]); rig.rotation.y=yaw;
+    const o=rot(xrHeadLocal,yaw);
+    // Keep the tracked headset at the virtual lizard head anchor. This puts
+    // controller hands at their real offset from the headset, down by the floor.
+    rig.position.set(me.head[0]-o[0], me.head[1]-o[1], me.head[2]-o[2]);
+    rig.rotation.y=yaw;
   } else {
     rig.position.set(...me.head); rig.rotation.y=yaw;
     camera.position.set(0,0,0); camera.rotation.set(pitch,0,0);
