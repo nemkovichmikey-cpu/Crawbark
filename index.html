@@ -20,18 +20,65 @@
   #err{position:fixed;left:5%;right:5%;bottom:100px;z-index:1001;color:#ffd23a;background:#000c;text-align:center;font-size:18px}
   #cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;color:#fff;text-shadow:0 0 3px #000;pointer-events:none;display:none}
   #bar button{width:auto;font-size:14px;padding:8px 12px}
+  #splash{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:22px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#1b3823 0%,#0a1711 48%,#020504 100%);transition:opacity .65s ease,visibility .65s ease}
+  #splash:before{content:"";position:absolute;inset:0;opacity:.26;background:repeating-linear-gradient(118deg,transparent 0 48px,#28472b 49px 51px,transparent 52px 103px)}
+  #splash.done{opacity:0;visibility:hidden;pointer-events:none}
+  .splash-card{position:relative;width:min(540px,94vw);padding:30px 24px 26px;text-align:center;border:1px solid #557a4d;border-radius:22px;background:linear-gradient(160deg,#10251bdc,#080d0beF);box-shadow:0 20px 70px #000b}
+  .splash-kicker{color:#9acb79;font-size:11px;font-weight:800;letter-spacing:3px}
+  .splash-lizard{display:block;width:min(350px,78vw);height:auto;margin:6px auto 0;filter:drop-shadow(0 14px 13px #0009);animation:lizard-bob 2.8s ease-in-out infinite}
+  .splash-title{margin:0;color:#e6f2d8;font-size:clamp(30px,7vw,48px);font-weight:900;letter-spacing:7px;text-shadow:0 4px 20px #5a9b4b77}
+  .splash-sub{margin:9px 0 17px;color:#a6b99e;font-size:12px;letter-spacing:2px}
+  .splash-track{width:min(280px,75%);height:7px;margin:auto;overflow:hidden;border-radius:99px;background:#26372b}
+  .splash-track span{display:block;width:42%;height:100%;border-radius:99px;background:linear-gradient(90deg,#78a94e,#d0ec8b);animation:splash-load 1.3s ease-in-out infinite}
+  @keyframes lizard-bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1deg)}}
+  @keyframes splash-load{0%{transform:translateX(-115%)}100%{transform:translateX(250%)}}
+  @media(prefers-reduced-motion:reduce){.splash-lizard,.splash-track span{animation:none}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="splash" role="status" aria-label="Loading Crawl Dark">
+  <div class="splash-card">
+    <div class="splash-kicker">A JUNGLE HORROR ADVENTURE</div>
+    <svg class="splash-lizard" viewBox="0 0 520 300" role="img" aria-label="Green lizard mascot crouching in the jungle">
+      <defs>
+        <linearGradient id="lizardSkin" x1="0" y1="0" x2="0.9" y2="1"><stop offset="0" stop-color="#b5e56a"/><stop offset=".48" stop-color="#65ad3d"/><stop offset="1" stop-color="#28602d"/></linearGradient>
+        <linearGradient id="lizardBelly" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d5e99b"/><stop offset="1" stop-color="#91bd62"/></linearGradient>
+      </defs>
+      <path d="M160 177C104 183 51 215 43 254c-5 25 22 32 51 14 34-21 47-48 91-48" fill="none" stroke="#3b8135" stroke-width="24" stroke-linecap="round"/>
+      <path d="M160 177C104 183 51 215 43 254c-5 25 22 32 51 14 34-21 47-48 91-48" fill="none" stroke="#8dc957" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+      <path d="M160 173C177 116 282 91 361 131c43 22 48 76 10 103-54 39-171 25-207-5-17-14-17-38-4-56Z" fill="url(#lizardSkin)" stroke="#234d2b" stroke-width="5"/>
+      <path d="M185 200c52 28 132 29 177-4-13 35-53 54-103 52-36-1-63-17-74-48Z" fill="url(#lizardBelly)" opacity=".94"/>
+      <path d="M336 148c25-41 82-57 128-31 31 18 29 55 3 76-36 29-102 22-133-5-11-10-9-26 2-40Z" fill="url(#lizardSkin)" stroke="#234d2b" stroke-width="5"/>
+      <path d="M363 145c13-28 36-41 59-36 16 3 20 18 8 30-15 14-44 17-67 6Z" fill="#d9ee9d" opacity=".8"/>
+      <ellipse cx="391" cy="125" rx="17" ry="21" fill="#f7f6d5"/><ellipse cx="394" cy="127" rx="7" ry="13" fill="#1a2518"/><circle cx="397" cy="120" r="4" fill="#fff"/>
+      <ellipse cx="448" cy="135" rx="14" ry="18" fill="#f7f6d5"/><ellipse cx="450" cy="137" rx="6" ry="12" fill="#1a2518"/><circle cx="453" cy="130" r="3.5" fill="#fff"/>
+      <path d="M398 184c28 16 56 14 77-1" fill="none" stroke="#214a28" stroke-width="4" stroke-linecap="round"/>
+      <path d="M189 193c-26 15-43 38-41 63 2 14 18 16 29 5l35-40" fill="none" stroke="#4b9138" stroke-width="20" stroke-linecap="round"/>
+      <path d="M192 194c-22 15-33 30-33 50" fill="none" stroke="#b2dd63" stroke-width="6" stroke-linecap="round"/>
+      <path d="M302 216c-3 24 10 44 31 51 18 6 27-8 17-22l-25-34" fill="none" stroke="#4b9138" stroke-width="20" stroke-linecap="round"/>
+      <path d="M311 230c8 17 18 26 33 29" fill="none" stroke="#b2dd63" stroke-width="6" stroke-linecap="round"/>
+      <path d="M244 218c-10 23-2 45 20 55 18 8 29-5 21-20l-17-37" fill="none" stroke="#3d7c35" stroke-width="19" stroke-linecap="round"/>
+      <path d="M250 235c7 17 17 28 31 34" fill="none" stroke="#a6d85d" stroke-width="5" stroke-linecap="round"/>
+      <g fill="#d7ee8c" opacity=".75"><circle cx="221" cy="145" r="5"/><circle cx="252" cy="126" r="4"/><circle cx="283" cy="147" r="5"/><circle cx="315" cy="166" r="4"/><circle cx="235" cy="185" r="4"/><circle cx="278" cy="194" r="5"/></g>
+      <path d="M100 103c-26-29-30-54-15-72m15 72c2-35 16-57 43-67m-43 67c-20-4-36-1-48 10" fill="none" stroke="#397c3c" stroke-width="8" stroke-linecap="round"/>
+      <path d="M457 228c17-30 38-43 61-40m-61 40c-3-27 4-48 24-62" fill="none" stroke="#397c3c" stroke-width="8" stroke-linecap="round"/>
+    </svg>
+    <h1 class="splash-title">CRAWL DARK</h1>
+    <p class="splash-sub">THE JUNGLE IS WAKING UP</p>
+    <div class="splash-track"><span></span></div>
+  </div>
+</div>
+<script>
+(()=>{let done=false;window.finishCrawlSplash=()=>{if(done)return;done=true;const el=document.getElementById('splash');if(!el)return;el.classList.add('done');setTimeout(()=>el.remove(),700);};setTimeout(()=>window.finishCrawlSplash(),5000);})();
+</script>
 <div id="menu"><div class="card">
   <h1>CRAWL DARK</h1>
   <p style="color:#91e59a;font-weight:700;letter-spacing:1px">VERSION 16 • STAFF ROOM MOD MENU • EXPANDED MAPS</p>
   <p>You are a legless lizard. Drag yourself with your hands. One of you is the Monster.</p>
-  <p style="color:#b8d7b0;font-size:13px">Owner: enter your owner code before hosting or joining. Staff access is granted by the owner at the staff-room monitors. The Mod Menu is on the wall inside the staff room.</p>
+  <p style="color:#b8d7b0;font-size:13px">Owner access: once you are in the lobby, use the camp computer to type the secret owner code and press JOIN. Staff access is granted at the staff-room monitors. The Mod Menu is on the wall inside the staff room.</p>
   <input id="name" maxlength="12" placeholder="Your name">
-  <input id="owner" maxlength="4" placeholder="Owner code (owner only)" autocomplete="off" autocapitalize="characters">
   <button id="host">Host a game (get a code)</button>
   <input id="code" maxlength="4" placeholder="Friend's 4-letter code" autocapitalize="characters" autocomplete="off">
   <button id="join">Join with code</button>
@@ -1372,11 +1419,10 @@ function newRoom(name=players[myId]?.n||myName()){
     c.on('close',gone); c.on('error',gone);
   });
 }
-function claimOwner(){ if ($('owner').value.trim().toUpperCase()==='KRWN'){ save.owner=true; keep(); } }
-function host(){ claimOwner(); startAudio(); newRoom(myName()); }
+function host(){ startAudio(); newRoom(myName()); }
 /* You stay in your current room until the new one answers. */
 function join(typedCode){
-  claimOwner(); startAudio();
+  startAudio();
   const code=(typeof typedCode==='string'?typedCode:$('code').value).trim().toUpperCase();
   if (code.length!==4) return tell('Type the 4-letter code.');
   if (!window.Peer) return tell('Online play did not load. Refresh the page and try again.');
@@ -1455,8 +1501,10 @@ const rot=(v,a)=>[v[0]*Math.cos(a)+v[2]*Math.sin(a), v[1], -v[0]*Math.sin(a)+v[2
 /* ---------- main loop ---------- */
 const avatars={}; let seenRound='', myRole='s', sendT=0, heartT=0, scareT=0, prevPos={};
 const clock=new THREE.Clock(); buildMap(0); showShop();
+let splashDismissed=false;
 
 renderer.setAnimationLoop((timestamp,xrFrame)=>{
+  if(!splashDismissed){ splashDismissed=true; window.finishCrawlSplash?.(); }
   const dt=Math.min(clock.getDelta(),1/30)||1/72, time=clock.elapsedTime;
   cooldown-=dt; scareT-=dt;
   const vr=renderer.xr.isPresenting;
