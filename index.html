@@ -1294,6 +1294,27 @@ const vec=v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite);
 
 let started=false, attempt=0;
 const tell=t=>{ say(t); pcMsg=t; };
+const peerOptions=()=>({
+  debug:1,
+  config:{
+    iceServers:[
+      {urls:'stun:stun.l.google.com:19302'},
+      {urls:'stun:stun.cloudflare.com:3478'}
+    ],
+    sdpSemantics:'unified-plan'
+  }
+});
+function peerErrorText(e){
+  const type=e?.type||'unknown';
+  if(type==='peer-unavailable') return 'No active room has that code. Ask the host for a fresh code.';
+  if(type==='network'||type==='socket-error'||type==='socket-closed'||type==='server-error')
+    return 'Cannot reach the room server. Check Wi-Fi and try again.';
+  if(type==='webrtc'||type==='negotiation-failed')
+    return 'The direct connection was blocked by the network. Try another Wi-Fi network.';
+  if(type==='unavailable-id') return 'That room code is already being used. Please try again.';
+  if(type==='invalid-key') return 'The multiplayer service rejected its key. Please report this error.';
+  return e?.message||type;
+}
 function begin(){
   $('bar').style.display=isHost?'flex':'none';
   myLook(); showShop();
@@ -1310,22 +1331,31 @@ function adopt(p){
 const randomCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
 function newRoom(name=players[myId]?.n||myName()){
   const mine=++attempt, code=randomCode();
-  const enter=(p,c)=>{
-    adopt(p); roomCode=c; isHost=true; myId='host';
+  const enter=p=>{
+    adopt(p); roomCode=code; isHost=true; myId='host';
     players={host:{n:name,p:[0,.55,11],y:0,h:[null,null],r:'s'}};
-    begin(); myLook(); respawn(); pcMsg='Your new room: '+c;
+    begin(); myLook(); respawn(); pcMsg='Your new room: '+code;
   };
-  if (!window.Peer) return enter(null,'SOLO');
-  tell('Making your code...');
-  const p=new Peer(PREFIX+code);
-  p.on('open',()=>{ if (mine!==attempt) return p.destroy(); enter(p,code); });
+  if (!window.Peer){
+    started=false;
+    tell('Online play did not load. Refresh the page and try again.');
+    return;
+  }
+  tell('Connecting to the room server...');
+  const p=new Peer(PREFIX+code,peerOptions());
+  p.on('open',()=>{ if (mine!==attempt) return p.destroy(); enter(p); });
   p.on('error',e=>{
-    if (mine!==attempt || peer===p) return;
-    if (e.type==='unavailable-id') return newRoom(name);
-    tell('Could not reach the matchmaking server.');
-    if (!started) enter(null,'SOLO');
+    if (mine!==attempt) return;
+    if (e.type==='unavailable-id'){ p.destroy(); return newRoom(name); }
+    const message=peerErrorText(e);
+    if (peer===p){ tell('Room connection warning: '+message); return; }
+    p.destroy();
+    started=false;
+    tell('Could not create a room: '+message);
   });
-  p.on('disconnected',()=>{ if (!p.destroyed) p.reconnect(); });
+  p.on('disconnected',()=>{
+    if (!p.destroyed){ tell('Room server disconnected. Reconnecting...'); p.reconnect(); }
+  });
   p.on('connection',c=>{
     c.on('data',d=>{
       if (!d || peer!==p) return;
@@ -1349,23 +1379,40 @@ function join(typedCode){
   claimOwner(); startAudio();
   const code=(typeof typedCode==='string'?typedCode:$('code').value).trim().toUpperCase();
   if (code.length!==4) return tell('Type the 4-letter code.');
-  if (!window.Peer) return tell('Online play could not load.');
+  if (!window.Peer) return tell('Online play did not load. Refresh the page and try again.');
   const mine=++attempt, name=players[myId]?.n||myName();
-  tell('Joining '+code+'...');
-  const p=new Peer();
-  const fail=t=>{ clearTimeout(timer); if (mine===attempt && peer!==p){ tell(t); p.destroy(); } };
-  const timer=setTimeout(()=>fail('Could not connect to '+code),12000);
-  p.on('error',e=>fail(e.type==='peer-unavailable'?'No game with that code.':'Connection problem: '+e.type));
+  tell('Connecting to '+code+'...');
+  const p=new Peer(undefined,peerOptions());
+  let finished=false;
+  let connection=null;
+  const fail=message=>{
+    if (finished || mine!==attempt) return;
+    finished=true; clearTimeout(timer);
+    tell(message);
+    p.destroy();
+  };
+  const timer=setTimeout(()=>fail('Timed out joining '+code+'. Make sure the host is still in the room and try again.'),20000);
+  p.on('error',e=>{
+    if (!finished && mine===attempt) fail('Could not join '+code+': '+peerErrorText(e));
+    else if (peer===p) tell('Connection warning: '+peerErrorText(e));
+  });
   p.on('open',()=>{
-    const c=p.connect(PREFIX+code,{reliable:true});
-    c.on('open',()=>c.send({t:'join',name}));
-    c.on('data',d=>{
-      if (mine!==attempt && peer!==p) return;
-      if (d.t==='hello'){ clearTimeout(timer); adopt(p); hostConn=c; players={}; myId=d.id; roomCode=code; isHost=false; begin(); respawn(); pcMsg='Joined '+code; }
-      else if (d.t==='full') fail('That game is full.');
-      else if (d.t==='snap' && peer===p){ players=d.players; G=d.game; }
+    if (finished || mine!==attempt) return;
+    connection=p.connect(PREFIX+code,{reliable:true,serialization:'json'});
+    connection.on('open',()=>{ if (!finished) connection.send({t:'join',name}); });
+    connection.on('data',d=>{
+      if (finished || mine!==attempt) return;
+      if (d.t==='hello'){
+        finished=true; clearTimeout(timer);
+        adopt(p); hostConn=connection; players={}; myId=d.id; roomCode=code; isHost=false;
+        begin(); respawn(); pcMsg='Joined '+code;
+      } else if (d.t==='full') fail('That room is full.');
     });
-    c.on('close',()=>{ if (peer===p){ newRoom(name); tell('The host left.'); } });
+    connection.on('error',e=>fail('The connection to '+code+' failed: '+peerErrorText(e)));
+    connection.on('close',()=>{
+      if (!finished) fail('The room closed before you could join. Ask the host for a new code.');
+      else if (peer===p){ newRoom(name); tell('The host left. A new room was created.'); }
+    });
   });
 }
 $('host').onclick=host; $('join').onclick=()=>join();
