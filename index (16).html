@@ -27,7 +27,9 @@
 <body>
 <div id="menu"><div class="card">
   <h1>CRAWL DARK</h1>
+  <p style="color:#91e59a;font-weight:700;letter-spacing:1px">VERSION 16 • STAFF ROOM MOD MENU • EXPANDED MAPS</p>
   <p>You are a legless lizard. Drag yourself with your hands. One of you is the Monster.</p>
+  <p style="color:#b8d7b0;font-size:13px">Owner: enter your owner code before hosting or joining. Staff access is granted by the owner at the staff-room monitors. The Mod Menu is on the wall inside the staff room.</p>
   <input id="name" maxlength="12" placeholder="Your name">
   <input id="owner" maxlength="4" placeholder="Owner code (owner only)" autocomplete="off" autocapitalize="characters">
   <button id="host">Host a game (get a code)</button>
@@ -812,7 +814,7 @@ function makeAvatar(name, monster, ghost, hat=0, skin=0, beast=false, kind=0, ow
   if (!monster && !ghost){ const l=label(name); l.position.y=.3; root.add(l); }
   if (owner){ const l=label('\u{1F451} OWNER','#ffd34a'); l.position.y=beast?(kind===3?1.35:1.15):monster?.65:.55; l.scale.set(1,.25,1); root.add(l); }
   scene.add(root);
-  return {root,body,hands,arms,key:[name,monster,ghost,hat,skin,kind,owner].join()};
+  return {root,body,hands,arms,mat,key:[name,beast,hat,skin,kind,owner].join(),visualState:[monster,ghost,skin].join(':')};
 }
 function removeAvatar(a){ scene.remove(a.root,...a.hands,...a.arms); }
 const up=new THREE.Vector3(0,1,0), v1=new THREE.Vector3(), v2=new THREE.Vector3();
@@ -988,7 +990,7 @@ let onStand=false;
 const monitors=[];
 for (const side of [-1,1]) [16.9,17.9,18.9].forEach(z=>[.95,1.45].forEach(y=>{
   const p=panel(.72,.45,384,240); p.mesh.position.set(side*2.38,y,z); p.mesh.rotation.y=-side*Math.PI/2; camp.add(p.mesh); monitors.push(p);
-  camp.add(part(unit,0x22252e,side*2.43,y,z,.05,.48,.8)); if (y<1) camp.add(part(unit,0x8a5a2b,side*2.2,.55,z,.45,.07,.85), part(unit,0x3a3d48,side*2.2,.61,z,.22,.04,.6));
+  camp.add(part(unit,0x5a3825,side*2.43,y,z,.05,.48,.8)); if (y<1) camp.add(part(unit,0x8a5a2b,side*2.2,.55,z,.45,.07,.85), part(unit,0x493020,side*2.2,.61,z,.22,.04,.6));
 }));
 /* ---------- round, glowing decorations ---------- */
 const glow=c=>new THREE.MeshBasicMaterial({color:c,fog:false});
@@ -1079,7 +1081,7 @@ const monsterStands=[0,1,2,3].map(k=>{
 });
 /* Staff-only movement mod menu, mounted on the back wall of the staff room. */
 const staffModHeader=panel(3.4,.38,816,96);
-staffModHeader.mesh.position.set(0,2.22,19.72); staffModHeader.mesh.rotation.y=Math.PI; camp.add(staffModHeader.mesh);
+staffModHeader.mesh.position.set(0,1.72,19.72); staffModHeader.mesh.rotation.y=Math.PI; camp.add(staffModHeader.mesh);
 const staffModKeys=[];
 function canUseStaffMods(){
   if(!myId) return false;
@@ -1099,10 +1101,10 @@ function refreshStaffModMenu(){
   });
 }
 const modDefs=[
-  ['LONG ARMS','longArms',-.88,1.52,'#276c3b'],
-  ['SPEED BOOST','speedBoost',.88,1.52,'#31537a'],
-  ['SUPER JUMP','superJump',-.88,1.08,'#76532b'],
-  ['STICKY HANDS','stickyHands',.88,1.08,'#5b3478']
+  ['LONG ARMS','longArms',-.88,1.28,'#276c3b'],
+  ['SPEED BOOST','speedBoost',.88,1.28,'#31537a'],
+  ['SUPER JUMP','superJump',-.88,.82,'#76532b'],
+  ['STICKY HANDS','stickyHands',.88,.82,'#5b3478']
 ];
 for(const [label,key,x,y,bg] of modDefs){
   const control=roomKey(label,x,y,19.55,Math.PI,1.58,.32,bg,()=>{
@@ -1115,7 +1117,8 @@ for(const [label,key,x,y,bg] of modDefs){
 }
 refreshStaffModMenu();
 /* the game board on the left wall: maps on top, modes underneath */
-const boardBack=part(unit,0x20232b,34.19,.95,.3,.04,1.75,8.2); camp.add(boardBack);
+const boardBack=part(unit,0x654326,34.19,.95,.3,.04,1.75,8.2);
+boardBack.material=toon({color:0x9a7145,map:TEX.bark}); camp.add(boardBack);
 const boardTitle=panel(3.6,.4,864,96); boardTitle.draw(['GAME BOARD: tap a map and a mode'],'#4a0f70'); boardTitle.mesh.position.set(34.23,1.6,.3); boardTitle.mesh.rotation.y=Math.PI/2; camp.add(boardTitle.mesh);
 [[1,'PARTY ROOM','#c2327a'],[2,'BACKROOMS','#8a7420'],[3,'FOREST','#1f6b3a']].forEach(([m,t,bg],i)=>
   roomKey(t,34.24,1.05,2-i*1.7,Math.PI/2,1.5,.42,bg,()=>{ if (!isHost) pcMsg='The host picks the map'; else { G.map=m; pcMsg='Map: '+C.MAPS[m].name; } }));
@@ -1577,8 +1580,17 @@ renderer.setAnimationLoop(()=>{
     const hat=num(p.hat,C.HATS.length), skin=num(p.skin,C.SKINS.length), beast=mon&&C.isBot(id);
     const kind=mon?num(p.kind,4):0, big=beast||kind>0;
     if ((p.pop||0)>(seenPop[id]||0)) popHead(p.p,C.SKINS[skin][2]); seenPop[id]=p.pop||0;
-    if (avatars[id] && avatars[id].key!==[p.n,mon,ghost,hat,skin,kind,!!p.own].join()){ removeAvatar(avatars[id]); delete avatars[id]; }
+    if (avatars[id] && avatars[id].key!==[p.n,big,hat,skin,kind,!!p.own].join()){ removeAvatar(avatars[id]); delete avatars[id]; }
     const a=avatars[id] ||= makeAvatar(p.n,mon,ghost,hat,skin,big,kind,!!p.own);
+    const visualState=[mon,ghost,skin].join(':');
+    if(a.visualState!==visualState){
+      a.mat.color.setHex(mon?0x4a1030:ghost?0x99bbff:C.SKINS[skin][2]);
+      a.mat.transparent=ghost; a.mat.opacity=ghost?.25:1;
+      a.mat.emissive.setHex(mon?0x330008:0x000000);
+      a.mat.needsUpdate=true;
+      a.body.scale.setScalar(mon&&!big?1.25:1);
+      a.visualState=visualState;
+    }
     const k=1-Math.exp(-18*dt);
     v1.set(...p.p); if (a.root.position.distanceTo(v1)>3) a.root.position.copy(v1); else a.root.position.lerp(v1,k);
     a.body.rotation.y=p.y;
@@ -1614,7 +1626,7 @@ renderer.setAnimationLoop(()=>{
     for (const b of q.bits){ b.v[1]-=6*dt; b.m.position.x+=b.v[0]*dt; b.m.position.y+=b.v[1]*dt; b.m.position.z+=b.v[2]*dt; b.m.rotation.x+=dt*5; }
     if (q.t<=0){ scene.remove(q.g); pops.splice(i,1); }
   }
-  const insideStaffRoom=me.head[2]>15.7 && me.head[2]<20.8 && Math.abs(me.head[0])<4;
+  const insideStaffRoom=me.head[2]>15.2 && me.head[2]<21.5 && Math.abs(me.head[0])<4.2;
   const showStaffMods=staffOpen && insideStaffRoom && G.phase==='lobby';
   staffModHeader.mesh.visible=showStaffMods;
   staffModKeys.forEach(k=>{k.mesh.visible=showStaffMods;});
